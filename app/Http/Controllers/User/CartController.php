@@ -41,6 +41,10 @@ class CartController extends Controller
         $quantity = $request->post('quantity', 1);
         $user = $request->user();
 
+        if ($product->quantity < $quantity || !$product->inStock) {
+            return redirect()->back()->with('errors', 'Product out of stock or insufficient quantity');
+        }
+
         if($user){
             $cartItem = Cart::where(['user_id' => $user->id, 'product_id' => $product->id])->first();
 
@@ -85,39 +89,62 @@ class CartController extends Controller
     public function show(Request $request, Product $product)
     {
         $user = $request->user();
-        $con =  Http::withHeaders([
-            'key' => '067f3c3070f9ba9652054f7f1eb0e182',
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->get('https://api.rajaongkir.com/starter/province');
+        try {
+            $conResponse = Http::withHeaders([
+                'key' => config('services.rajaongkir.key'),
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ])->get(config('services.rajaongkir.base_url') . '/province');
 
-        $provinces = $con['rajaongkir']['results'];
+            if ($conResponse->failed()) {
+                throw new \Exception('Failed to fetch provinces from RajaOngkir');
+            }
+            $provinces = $conResponse['rajaongkir']['results'] ?? [];
+        } catch (\Exception $e) {
+            $provinces = [];
+            \Illuminate\Support\Facades\Log::error('RajaOngkir Province API Error: ' . $e->getMessage());
+        }
+
         if($user){
             $carts = Cart::with('product', 'product_image')->where('user_id', $user->id)->get();
             $userAddress = UserAddress::where('user_id', $user->id)->where('isMain', 1)->first();
             $shippingCosts = [];
             if($userAddress){
-                $response = Http::withHeaders([
-                    'key' => env('RAJAONGKIR_API_KEY'),
-                ])->post('https://api.rajaongkir.com/starter/cost', [
-                    'origin' => 501, //yogyakarta
-                    'originType' => 'city',
-                    'destination' => $userAddress->prov_id,
-                    'destinationType' => 'city',
-                    'weight' => '1700',
-                    'courier' => 'jne',
-                ]);
+                // Re-calculate actual total weight based on cart items
+                $totalWeight = 0;
+                foreach ($carts as $cartItem) {
+                    $totalWeight += ($cartItem->product->weight > 0 ? $cartItem->product->weight : 1000) * $cartItem->quantity;
+                }
 
-                $costs = $response['rajaongkir']['results'];
-                foreach ($costs as $cost) {
-                    foreach ($cost['costs'] as $val) {
-                        $price = $val['cost'][0]['value'];
-                        $shippingCosts[] = [
-                            'name' => $cost['code'],
-                            'type' => $val['service'],
-                            'price' => $price,
-                        ];
+                try {
+                    $response = Http::withHeaders([
+                        'key' => config('services.rajaongkir.key'),
+                    ])->post(config('services.rajaongkir.base_url') . '/cost', [
+                        'origin' => config('services.rajaongkir.origin_city', 501), //yogyakarta
+                        'originType' => 'city',
+                        'destination' => $userAddress->prov_id,
+                        'destinationType' => 'city',
+                        'weight' => max($totalWeight, 1),
+                        'courier' => 'jne',
+                    ]);
+
+                    if ($response->failed()) {
+                        throw new \Exception('Failed to fetch cost from RajaOngkir');
                     }
+
+                    $costs = $response['rajaongkir']['results'] ?? [];
+                    foreach ($costs as $cost) {
+                        foreach ($cost['costs'] as $val) {
+                            $price = $val['cost'][0]['value'];
+                            $shippingCosts[] = [
+                                'name' => $cost['code'],
+                                'type' => $val['service'],
+                                'price' => $price,
+                            ];
+                        }
+                    }
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error('RajaOngkir Cost API Error: ' . $e->getMessage());
                 }
             }
 
@@ -176,16 +203,25 @@ class CartController extends Controller
         $address->prov_id = $request->prov_id;
         $address->user_id = $request->user()->id;
 
-        $response = Http::withHeaders([
-            'key' => '067f3c3070f9ba9652054f7f1eb0e182',
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->get('https://api.rajaongkir.com/starter/city?id='.$request->city_id.'&province='.$request->prov_id);
+        try {
+            $response = Http::withHeaders([
+                'key' => config('services.rajaongkir.key'),
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ])->get(config('services.rajaongkir.base_url') . '/city?id='.$request->city_id.'&province='.$request->prov_id);
 
-        $data = $response['rajaongkir']['results'];
+            if ($response->failed()) {
+                throw new \Exception('Failed to fetch city from RajaOngkir');
+            }
 
-        $address->province = $data['province'];
-        $address->city = $data['city_name'];
+            $data = $response['rajaongkir']['results'] ?? [];
+
+            $address->province = $data['province'] ?? '';
+            $address->city = $data['city_name'] ?? '';
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('RajaOngkir City API Error: ' . $e->getMessage());
+            return redirect()->back()->with('errors', 'Failed to fetch city details. Please try again.');
+        }
 
         if ($address->save()){
             return redirect()->route('cart.show')->with('success', 'Address created successfully.');

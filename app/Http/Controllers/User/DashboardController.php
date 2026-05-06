@@ -41,39 +41,50 @@ class DashboardController extends Controller
      */
     public function store(Request $request)
     {
-        $order = $request->order;
-
         $user = $request->user();
+        
+        // Fetch order from DB instead of request object
+        $order = Order::with('items', 'items.product')->where('id', $request->order_id)
+            ->where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->firstOrFail();
+
         $userAddress = UserAddress::where('user_id', $user->id)->where('isMain', 1)->first();
         // Set your Merchant Server Key
         Config::$serverKey = config('midtrans.server_key');
         // Set to Development/Sandbox Environment (default). Set to true for Production Environment (accept real transaction).
-        Config::$isProduction = false;
+        Config::$isProduction = config('midtrans.is_production', false);
         // Set sanitization on (default)
         Config::$isSanitized = true;
         // Set 3DS transaction for credit card to true
         Config::$is3ds = true;
 
+        $total_price = $order->gross_amount + $order->courir_price;
+
         $params = array(
             'transaction_details' => array(
-                'order_id' => $order['order_id'],
-                'gross_amount' => intval($order['gross_amount']),
+                'order_id' => $order->order_id,
+                'gross_amount' => intval($total_price), // Need to send total price including shipping
             ),
             'customer_details' => array(
                 'first_name' => 'Mr',
                 'last_name' => $user->name,
                 'email' => $user->email,
-                'phone' => $userAddress->no_hp,
+                'phone' => $userAddress ? $userAddress->no_hp : '',
             ),
         );
-//        dd($order);
 
         $total_product = 0;
-        $total_price = $order['gross_amount'] + $order['courir_price'];
-        foreach ($order['items'] as $item){
-            $total_product += $item['quantity'];
+        foreach ($order->items as $item){
+            $total_product += $item->quantity;
         }
-        $snapToken = \Midtrans\Snap::getSnapToken($params);
+
+        try {
+            $snapToken = \Midtrans\Snap::getSnapToken($params);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Midtrans Snap API Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Payment service is currently unavailable. Please try again later.');
+        }
 
         return Inertia::render('User/Payment',[
             'order' => $order,
@@ -84,33 +95,70 @@ class DashboardController extends Controller
     }
 
     public function response(Request $request){
-        $server_key = env('MIDTRANS_SERVER_KEY');
-        $hashed = hash('sha512', $request->order_id.$request->status_code.$request->gross_amount.$server_key);
-        if($hashed == $request->signature_key){
-            if($request->transaction_status == 'settlement'){
-                $order = Order::with('items')->where('order_id',$request->order_id)->first();
-                if($order){
-                    foreach ($order->items as $item){
-                        $product = Product::findOrFail($item->product_id);
-                        $product->quantity -= $item->quantity;
-                        $product->save();
+        \Illuminate\Support\Facades\Log::channel('payment')->info('Midtrans callback received', $request->all());
 
-                        if($product->quantity == 0){
-                            $product->inStock = 0;
+        $server_key = config('midtrans.server_key');
+        $hashed = hash('sha512', $request->order_id.$request->status_code.$request->gross_amount.$server_key);
+        
+        if($hashed !== $request->signature_key){
+            \Illuminate\Support\Facades\Log::channel('payment')->warning('Invalid signature key', ['request' => $request->all()]);
+            return response()->json(['status' => 'error', 'message' => 'Invalid signature'], 403);
+        }
+
+        $order = Order::with('items')->where('order_id',$request->order_id)->first();
+
+        if (!$order) {
+            return response()->json(['status' => 'error', 'message' => 'Order not found'], 404);
+        }
+
+        if ($order->status === 'paid') {
+            return response()->json(['status' => 'success', 'message' => 'Order already paid']);
+        }
+
+        $status = $request->transaction_status;
+
+        try {
+            if (in_array($status, ['settlement', 'capture'])) {
+                \Illuminate\Support\Facades\DB::transaction(function() use ($order, $request) {
+                    foreach ($order->items as $item){
+                        $product = Product::lockForUpdate()->find($item->product_id);
+                        if ($product) {
+                            $product->quantity -= $item->quantity;
+                            if($product->quantity <= 0){
+                                $product->quantity = 0;
+                                $product->inStock = 0;
+                            }
                             $product->save();
                         }
                     }
-                }
-                $order->status = 'Paid';
-                $order->paid_at = $request->transaction_time;
-                if($order->save()){
+                    $order->status = 'paid';
+                    $order->paid_at = $request->transaction_time;
+                    $order->save();
+
                     $payment = Payment::where('order_id', $order->id)->first();
-                    $payment->status = 'Success';
-                    $payment->save();
-                }
+                    if ($payment) {
+                        $payment->status = 'Success';
+                        $payment->midtrans_transaction_id = $request->transaction_id;
+                        $payment->midtrans_payment_type = $request->payment_type;
+                        $payment->paid_at = $request->transaction_time;
+                        $payment->save();
+                    }
+                });
+                \Illuminate\Support\Facades\Log::channel('payment')->info('Order updated to paid', ['order_id' => $order->order_id]);
+            } elseif (in_array($status, ['cancel', 'deny', 'expire'])) {
+                $order->status = 'failed';
+                $order->save();
+                \Illuminate\Support\Facades\Log::channel('payment')->info('Order updated to failed', ['order_id' => $order->order_id]);
             }
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::channel('payment')->error('Failed to update order', [
+                'order_id' => $order->order_id,
+                'error' => $e->getMessage()
+            ]);
+            return response()->json(['status' => 'error'], 500);
         }
 
+        return response()->json(['status' => 'success']);
     }
 
     /**

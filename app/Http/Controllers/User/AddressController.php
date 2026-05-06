@@ -69,28 +69,42 @@ class AddressController extends Controller
      */
     public function store(Request $request)
     {
+        $request->validate([
+            'type' => 'required|string|in:home,office,school',
+            'address1' => 'required|string|max:255',
+            'no_hp' => 'required|string|max:15',
+            'postcode' => 'required|string|max:10',
+            'country_code' => 'required|string|max:5',
+            'prov_id' => 'required|integer',
+            'city_id' => 'required|integer',
+            'isMain' => 'boolean'
+        ]);
 
         $address = new UserAddress;
         $address->type = $request->type;
         $address->address1 = $request->address1;
         $address->no_hp = $request->no_hp;
-        $address->isMain = $request->isMain;
+        $address->isMain = $request->isMain ?? 0;
         $address->postcode = $request->postcode;
         $address->country_code = $request->country_code;
         $address->city_id = $request->city_id;
         $address->prov_id = $request->prov_id;
         $address->user_id = $request->user()->id;
 
-        $response = Http::withHeaders([
-            'key' => '067f3c3070f9ba9652054f7f1eb0e182',
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->get('https://api.rajaongkir.com/starter/city?id='.$request->city_id.'&province='.$request->prov_id);
+        try {
+            $response = Http::withHeaders([
+                'key' => config('services.rajaongkir.key'),
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ])->get(config('services.rajaongkir.base_url') . '/city?id='.$request->city_id.'&province='.$request->prov_id);
 
-        $data = $response['rajaongkir']['results'];
+            $data = $response['rajaongkir']['results'];
 
-        $address->province = $data['province'];
-        $address->city = $data['city_name'];
+            $address->province = $data['province'];
+            $address->city = $data['city_name'];
+        } catch (\Exception $e) {
+            return redirect()->back()->with('errors', 'Failed to fetch city details from RajaOngkir');
+        }
 
         if ($address->save()){
             return redirect()->route('address')->with('success', 'Address created successfully.');
@@ -120,32 +134,52 @@ class AddressController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $request->validate([
+            'type' => 'required|string|in:home,office,school',
+            'address1' => 'required|string|max:255',
+            'no_hp' => 'required|string|max:15',
+            'postcode' => 'required|string|max:10',
+            'country_code' => 'required|string|max:5',
+            'prov_id' => 'required|integer',
+            'city_id' => 'required|integer',
+            'isMain' => 'boolean'
+        ]);
+
         $address = UserAddress::findOrFail($id);
+        
+        // Ensure user owns this address
+        if ($address->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
         $address->type = $request->type;
         $address->address1 = $request->address1;
         $address->no_hp = $request->no_hp;
-        $address->isMain = $request->isMain;
+        $address->isMain = $request->isMain ?? 0;
         $address->postcode = $request->postcode;
         $address->country_code = $request->country_code;
         $address->city_id = $request->city_id;
         $address->prov_id = $request->prov_id;
-        $address->user_id = $request->user()->id;
 
-        $response = Http::withHeaders([
-            'key' => '067f3c3070f9ba9652054f7f1eb0e182',
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->get('https://api.rajaongkir.com/starter/city?id='.$request->city_id.'&province='.$request->prov_id);
+        try {
+            $response = Http::withHeaders([
+                'key' => config('services.rajaongkir.key'),
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ])->get(config('services.rajaongkir.base_url') . '/city?id='.$request->city_id.'&province='.$request->prov_id);
 
-        $data = $response['rajaongkir']['results'];
+            $data = $response['rajaongkir']['results'];
 
-        $address->province = $data['province'];
-        $address->city = $data['city_name'];
+            $address->province = $data['province'];
+            $address->city = $data['city_name'];
+        } catch (\Exception $e) {
+            return redirect()->back()->with('errors', 'Failed to fetch city details from RajaOngkir');
+        }
 
         if ($address->save()){
             return redirect()->route('address')->with('success', 'Address updated successfully.');
         }else{
-            return redirect()->back()->with('errors', 'Failed create address');
+            return redirect()->back()->with('errors', 'Failed update address');
         }
     }
 

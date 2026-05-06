@@ -95,13 +95,23 @@ const form = reactive({
 //confirm order
 
 function submit() {
+    if (!form.shipping) {
+        ElNotification({
+            title: 'Error',
+            message: 'Please select a shipping method',
+            type: 'error',
+        });
+        return;
+    }
+
+    const shippingArr = form.shipping.split('-');
+
     router.visit(route('checkout.store'), {
         method: 'post',
         data: {
-            carts: usePage().props.cart.data.items,
-            products: usePage().props.cart.data.products,
-            total: usePage().props.cart.data.total,
-            items: form
+            shipping_courier: shippingArr[0],
+            shipping_service: shippingArr[1],
+            shipping_price: shippingArr[2]
         },
         onSuccess: page => {
             ElNotification({

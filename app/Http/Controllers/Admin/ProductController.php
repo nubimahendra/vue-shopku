@@ -69,6 +69,10 @@ class ProductController extends Controller
         $product->description = $request->description;
         $product->category_id = $request->category_id;
         $product->brand_id = $request->brand_id;
+        $product->published = $request->has('published') ? $request->published : 1;
+        $product->inStock = $request->quantity > 0 ? 1 : 0;
+        $product->created_by = $request->user()->id;
+        $product->updated_by = $request->user()->id;
 
         if($product->save()){
             //check if product has images upload
@@ -125,6 +129,11 @@ class ProductController extends Controller
         $product->description = $request->description;
         $product->category_id = $request->category_id;
         $product->brand_id = $request->brand_id;
+        if ($request->has('published')) {
+            $product->published = $request->published;
+        }
+        $product->inStock = $request->quantity > 0 ? 1 : 0;
+        $product->updated_by = $request->user()->id;
         // Check if product images were uploaded
         if ($request->hasFile('product_images')) {
             $productImages = $request->file('product_images');

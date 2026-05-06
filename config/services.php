@@ -31,4 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'rajaongkir' => [
+        'key' => env('RAJAONGKIR_API_KEY'),
+        'base_url' => 'https://api.rajaongkir.com/starter',
+        'origin_city' => env('RAJAONGKIR_ORIGIN_CITY', 501),
+    ],
+
 ];

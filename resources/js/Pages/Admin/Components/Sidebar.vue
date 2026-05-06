@@ -133,17 +133,19 @@ import SubLink from "@/Components/SubLink.vue";
                         <span
                             class="inline-flex justify-center items-center w-5 h-5 text-xs font-semibold rounded-full text-primary-800 bg-primary-100 dark:bg-primary-200 dark:text-primary-800"
                         >
-                4
+                {{ $page.props.order || 0 }}
               </span>
                     </Link>
                 </li>
                 <ul
                     class="pt-5 mt-5 space-y-2 border-t border-gray-200 dark:border-gray-700"
                 >
+                    <!-- Report Sales placeholder for future development -->
                     <li>
                         <a
                             href="#"
                             class="flex items-center p-2 text-base font-medium text-gray-900 rounded-lg transition duration-75 hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-white group"
+                            @click.prevent
                         >
                             <svg
                                 aria-hidden="true"
@@ -159,7 +161,7 @@ import SubLink from "@/Components/SubLink.vue";
                                     clip-rule="evenodd"
                                 ></path>
                             </svg>
-                            <span class="ml-3">Report Sales</span>
+                            <span class="ml-3">Report Sales (Coming Soon)</span>
                         </a>
                     </li>
                 </ul>

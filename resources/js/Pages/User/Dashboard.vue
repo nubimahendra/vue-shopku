@@ -12,7 +12,7 @@ function payOrder(order) {
     router.visit(route('pay'), {
         method: 'post',
         data: {
-            order: order
+            order_id: order.id
         }
     })
 }
