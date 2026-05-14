@@ -1,13 +1,13 @@
 import './bootstrap';
 import '../css/app.css';
 import 'flowbite';
-
+import { ZiggyVue } from '../../vendor/tightenco/ziggy/dist/vue.m';
+import { Ziggy } from './ziggy.js';
 import { createApp, h } from 'vue';
 import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { ZiggyVue } from '../../vendor/tightenco/ziggy/dist/vue.m';
 import "/node_modules/flag-icons/css/flag-icons.min.css";
 import VueSweetalert2 from 'vue-sweetalert2';
 import VueSplide from '@splidejs/vue-splide';
