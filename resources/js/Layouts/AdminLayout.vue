@@ -17,8 +17,10 @@ onMounted(() => {
 
         <Sidebar/>
 
-        <main class="p-4 md:ml-64 h-screen pt-20 bg-gray-50 dark:bg-gray-900">
-            <slot />
+        <main class="p-4 md:ml-64 min-h-screen pt-20 bg-gray-50 dark:bg-gray-900">
+            <Transition name="page" mode="out-in">
+                <slot />
+            </Transition>
         </main>
     </div>
 </template>
