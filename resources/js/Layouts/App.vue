@@ -42,7 +42,9 @@ onUnmounted(() => {
         <Navbar/>
         <div class="mt-12">
             <main>
-                <slot />
+                <Transition name="page" mode="out-in">
+                    <slot />
+                </Transition>
             </main>
             <Footer/>
             <div class="fixed -bottom-6 right-0 p-4 m-20">

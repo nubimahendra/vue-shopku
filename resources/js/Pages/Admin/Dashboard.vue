@@ -16,8 +16,8 @@ defineProps({
         <Head title="Admin Dashboard" />
         <div class="flex-1 px-4 mt-10">
             <div class="mb-6 grid grid-cols-1 gap-6 text-white sm:grid-cols-2 xl:grid-cols-4">
-                <!-- Users Visit -->
-                <div class="bg-gradient-to-r from-cyan-500 to-cyan-400 p-4 rounded-lg">
+                <!-- Category -->
+                <div data-aos="fade-up" data-aos-delay="0" class="bg-gradient-to-r from-cyan-500 to-cyan-400 p-4 rounded-lg">
                     <div class="mt-5 flex justify-center items-center mb-4">
                         <div class="text-3xl font-bold">{{ category }}</div>
                     </div>
@@ -26,8 +26,8 @@ defineProps({
                     </div>
                 </div>
 
-                <!-- Sessions -->
-                <div class="bg-gradient-to-r from-violet-500 to-violet-400 p-4 rounded-lg">
+                <!-- Brand -->
+                <div data-aos="fade-up" data-aos-delay="100" class="bg-gradient-to-r from-violet-500 to-violet-400 p-4 rounded-lg">
                     <div class="mt-5 flex justify-center items-center mb-4">
                         <div class="text-3xl font-bold">{{ brand }}</div>
                     </div>
@@ -36,8 +36,8 @@ defineProps({
                     </div>
                 </div>
 
-                <!-- Time On-Site -->
-                <div class="bg-gradient-to-r from-blue-500 to-blue-400 p-4 rounded-lg">
+                <!-- Product -->
+                <div data-aos="fade-up" data-aos-delay="200" class="bg-gradient-to-r from-blue-500 to-blue-400 p-4 rounded-lg">
                     <div class="mt-5 flex justify-center items-center mb-4">
                         <div class="text-3xl font-bold">{{ product }}</div>
                     </div>
@@ -46,8 +46,8 @@ defineProps({
                     </div>
                 </div>
 
-                <!-- Bounce Rate -->
-                <div class="bg-gradient-to-r from-fuchsia-500 to-fuchsia-400 p-4 rounded-lg">
+                <!-- Order -->
+                <div data-aos="fade-up" data-aos-delay="300" class="bg-gradient-to-r from-fuchsia-500 to-fuchsia-400 p-4 rounded-lg">
                     <div class="mt-5 flex justify-center items-center mb-4">
                         <div class="text-3xl font-bold">{{ order }}</div>
                     </div>
